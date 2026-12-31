@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TM40 — Stream Movies & Web Series</title>
+  <meta name="theme-color" content="#09090d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TM40" />
+  <link rel="icon" type="image/png" href="cover.png" />
+  <link rel="apple-touch-icon" href="cover.png" />
+  <meta property="og:title" content="TM40 — Stream Movies & Web Series" />
+  <meta property="og:image" content="cover.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body { background: #09090d; color: #f3f4f6; font-family: 'Inter', sans-serif; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-nav { background: rgba(9,9,13,.88); backdrop-filter: blur(18px); }
+    .glass-card { background: rgba(20,20,30,.94); backdrop-filter: blur(18px); }
+    .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="min-h-screen bg-[#09090d] text-gray-100 antialiased">
+
+  <!-- Top Header -->
+  <header class="fixed top-0 inset-x-0 z-40 glass-nav border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <!-- Secret trigger: 5 fast taps open hidden Owner/Admin panel -->
+        <button id="tm40-secret-logo" onclick="handleSecretLogoTap()" class="flex items-center gap-2 select-none active:scale-95 transition">
+          <img src="cover.png" alt="TM40" onerror="this.style.display='none'" class="w-9 h-9 rounded-xl object-cover border border-white/15 shadow-lg shadow-rose-500/20" />
+          <span class="text-lg font-black tracking-tight text-white">TM<span class="text-rose-400">40</span></span>
+        </button>
+        <nav class="hidden lg:flex items-center gap-1">
+          <button data-tab="home" onclick="switchTab('home')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">Home</button>
+          <button data-tab="trending" onclick="switchTab('trending')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">Trending</button>
+          <button data-tab="otts" onclick="switchTab('otts')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">OTTs</button>
+          <button data-tab="watchlist" onclick="switchTab('watchlist')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">Watchlist <span id="nav-wl-count" class="text-xs text-amber-300">0</span></button>
+          <button data-tab="history" onclick="switchTab('history')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">History <span id="nav-hist-count" class="text-xs text-gray-400">0</span></button>
+          <button data-tab="downloads" onclick="switchTab('downloads')" class="nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition">Downloads <span id="nav-dl-count" class="text-xs text-rose-400">0</span></button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 flex-1 max-w-xs sm:max-w-sm justify-end">
+        <input id="search-input" type="text" placeholder="Search title, OTT..." oninput="handleSearch(this.value)"
+          class="w-full px-3.5 py-1.5 rounded-full bg-white/10 border border-white/10 text-xs sm:text-sm text-white placeholder-gray-400 focus:outline-none focus:border-rose-500/70 transition" />
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="app-main" class="pt-20 pb-24 lg:pb-16 min-h-screen"></main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-nav border-t border-white/10 px-2 pt-2 pb-safe">
+    <div class="grid grid-cols-5 gap-1 max-w-md mx-auto">
+      <button data-tab="home" onclick="switchTab('home')" class="mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold">
+        <span class="text-base leading-none mb-0.5">🏠</span><span>Home</span>
+      </button>
+      <button data-tab="trending" onclick="switchTab('trending')" class="mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold">
+        <span class="text-base leading-none mb-0.5">🔥</span><span>Trending</span>
+      </button>
+      <button data-tab="otts" onclick="switchTab('otts')" class="mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold">
+        <span class="text-base leading-none mb-0.5">📺</span><span>OTTs</span>
+      </button>
+      <button data-tab="watchlist" onclick="switchTab('watchlist')" class="mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold">
+        <span class="text-base leading-none mb-0.5">🔖</span><span>Watchlist</span>
+      </button>
+      <button data-tab="downloads" onclick="switchTab('downloads')" class="mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold">
+        <span class="text-base leading-none mb-0.5">⬇️</span><span>Saved</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[100] hidden px-5 py-2.5 rounded-full bg-[#1a1a28] border border-white/15 text-xs sm:text-sm font-semibold text-white shadow-2xl whitespace-nowrap"></div>
+
+  <!-- Daily New Updates Popup -->
+  <div id="updates-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-md glass-card border border-rose-500/30 rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black uppercase">New</span>
+          <h3 class="text-base font-black text-white">Latest Updates</h3>
+        </div>
+        <button onclick="closeUpdatesModal()" class="w-7 h-7 rounded-full bg-white/10 text-xs font-bold">✕</button>
+      </div>
+      <div id="updates-list" class="space-y-2 max-h-60 overflow-y-auto mb-4"></div>
+      <button onclick="closeUpdatesModal()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Start Watching</button>
+    </div>
+  </div>
+
+  <!-- Player / Full Details Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-sm">
+    <div class="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-[#111118] border border-white/15 rounded-3xl p-4 sm:p-6">
+      <button onclick="closeDetailModal()" class="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-black/70 hover:bg-rose-600 text-white font-bold border border-white/15">✕</button>
+
+      <div class="relative aspect-video rounded-2xl overflow-hidden bg-black mb-4 border border-white/10">
+        <img id="modal-poster-bg" src="" alt="" class="w-full h-full object-cover opacity-65" />
+        <video id="modal-video" class="hidden w-full h-full object-contain bg-black" controls playsinline></video>
+
+        <!-- Skip Intro & Skip Credits Floating Buttons -->
+        <button id="skip-intro-btn" onclick="skipIntro()" class="hidden absolute bottom-16 right-4 z-30 px-4 py-2 rounded-lg bg-white/95 hover:bg-white text-black text-xs font-black shadow-xl transition active:scale-95">
+          Skip Intro ⏭
+        </button>
+        <button id="skip-credits-btn" onclick="skipCredits()" class="hidden absolute bottom-16 right-4 z-30 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-xl transition active:scale-95">
+          Skip Credits ⏭
+        </button>
+
+        <div id="modal-overlay" class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent flex flex-col justify-end p-4 sm:p-6">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span id="modal-ott-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white"></span>
+            <span id="modal-type-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-black uppercase"></span>
+            <span id="modal-year-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-gray-200"></span>
+            <span id="modal-rating-badge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30"></span>
+          </div>
+          <h2 id="modal-title" class="text-xl sm:text-3xl font-black text-white mb-3"></h2>
+          <div class="flex flex-wrap gap-2">
+            <button id="modal-play-btn" onclick="startPlayback()" class="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-rose-600/30">▶ Stream Now</button>
+            <button id="modal-wl-btn" onclick="toggleWatchlist()" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold">+ Watchlist</button>
+            <button onclick="saveOfflineItem()" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold">⬇ Save</button>
+            <button onclick="shareActiveMovie()" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold">🔗 Share</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Movie Details Card -->
+      <div class="p-4 rounded-2xl bg-white/5 border border-white/10 mb-4 space-y-2">
+        <div class="text-[11px] font-bold text-rose-300 uppercase tracking-wide">About & Details</div>
+        <p id="modal-desc" class="text-xs sm:text-sm text-gray-200 leading-relaxed"></p>
+        <div id="modal-meta-row" class="flex flex-wrap gap-2 pt-1 text-[11px] text-gray-400"></div>
+      </div>
+
+      <!-- Quality Selector -->
+      <div id="modal-quality-wrap" class="hidden mb-4">
+        <div class="text-[11px] font-bold text-gray-400 uppercase mb-2">Select Quality / Links</div>
+        <div id="modal-quality-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Web Series Episodes -->
+      <div id="modal-episodes-wrap" class="hidden mb-2">
+        <div class="text-[11px] font-bold text-amber-300 uppercase mb-2">Episodes</div>
+        <div id="modal-episodes-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Owner / Admin Panel Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/92 backdrop-blur-md">
+    <div class="w-full max-w-3xl max-h-[92vh] overflow-y-auto glass-card border border-white/15 rounded-3xl p-4 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-white">TM40 Control Panel</h3>
+          <p class="text-[11px] text-gray-400">Owner / Admin Management • TMDB, Banners & Custom OTTs</p>
+        </div>
+        <button onclick="closeAdminModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-rose-600 text-white font-bold">✕</button>
+      </div>
+
+      <!-- Login -->
+      <div id="admin-login-box" class="space-y-3 max-w-sm mx-auto py-4">
+        <select id="admin-role" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white">
+          <option value="Owner">Owner</option>
+          <option value="Admin">Admin</option>
+        </select>
+        <input id="admin-user" type="text" placeholder="Username (owner or admin)" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white" />
+        <input id="admin-pass" type="password" placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white" />
+        <button onclick="loginAdmin()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Unlock Panel</button>
+      </div>
+
+      <!-- Dashboard -->
+      <div id="admin-dashboard" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <span id="admin-session-label" class="text-xs font-bold text-emerald-400"></span>
+          <div class="flex items-center gap-3">
+            <label class="text-xs text-gray-300 flex items-center gap-1.5 cursor-pointer">
+              <input id="sync-supabase" type="checkbox" class="accent-rose-500" /> Sync Supabase
+            </label>
+            <button onclick="logoutAdmin()" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Lock</button>
+          </div>
+        </div>
+
+        <!-- Custom OTT Manager (+ Option) -->
+        <div class="p-4 rounded-2xl bg-black/40 border border-rose-500/20 space-y-3">
+          <div class="text-xs font-bold text-rose-300 uppercase">📺 Manage OTT Platforms (+ Add Custom)</div>
+          <form onsubmit="addCustomOtt(event)" class="flex gap-2">
+            <input id="new-ott-name" required placeholder="Add OTT (e.g. Crunchyroll, Sun NXT)" class="flex-1 px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white focus:outline-none focus:border-rose-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">+ Add OTT</button>
+          </form>
+          <div id="admin-ott-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Team / Admins Manager -->
+        <div class="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
+          <div class="text-xs font-bold text-amber-300 uppercase">Admins & Team Names</div>
+          <form onsubmit="addTeamMember(event)" class="flex flex-wrap gap-2">
+            <input id="team-name" required placeholder="Admin name (e.g. Kiran)" class="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
+            <select id="team-role" class="px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white">
+              <option value="Admin">Admin</option>
+              <option value="Editor">Editor</option>
+            </select>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-extrabold">+ Add</button>
+          </form>
+          <div id="team-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Add / Edit Movie or Web Series -->
+        <form onsubmit="saveMovieForm(event)" class="p-4 rounded-2xl bg-black/40 border border-white/10 grid sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2 flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-300 uppercase">🎬 Publish Movie / Web Series</span>
+            <button type="button" onclick="fetchFromTMDB()" id="tmdb-btn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold">✨ TMDB Auto-Fetch</button>
+          </div>
+          <input type="hidden" id="edit-movie-id" />
+          <input id="m-title" required placeholder="Movie / Series Title (Enter title & click TMDB Auto-Fetch)" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+          <select id="m-type" onchange="toggleSeriesFields()" class="px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white">
+            <option value="movie">Movie</option>
+            <option value="series">Web Series</option>
+          </select>
+          <select id="m-ott" class="px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white"></select>
+          <input id="m-year" type="number" value="2026" placeholder="Year" class="px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+          <input id="m-rating" type="text" placeholder="Rating (e.g. 8.4)" class="px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+          <input id="m-poster" required placeholder="Poster URL (auto-filled by TMDB)" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+          <input id="m-banner" placeholder="Banner URL (Optional — uses poster if empty)" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+          <input id="m-stream" placeholder="Default Stream URL (.mp4 / .m3u8)" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white" />
+
+          <!-- Multi-Quality Links -->
+          <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="m-q480" placeholder="480p Link (Optional)" class="px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-xs text-white" />
+            <input id="m-q720" placeholder="720p Link (Optional)" class="px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-xs text-white" />
+            <input id="m-q1080" placeholder="1080p Link (Optional)" class="px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-xs text-white" />
+          </div>
+
+          <!-- Episodes for Web Series -->
+          <div id="series-ep-wrap" class="hidden sm:col-span-2 space-y-1">
+            <label class="text-[10px] font-bold text-amber-300 uppercase">Episodes (One per line: Ep 1 | https://link.mp4)</label>
+            <textarea id="m-episodes" rows="3" placeholder="Ep 1 - Pilot | https://example.com/ep1.mp4&#10;Ep 2 - Next | https://example.com/ep2.mp4" class="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white font-mono"></textarea>
+          </div>
+
+          <!-- Skip Intro / End Credits Timings -->
+          <div class="sm:col-span-2 grid grid-cols-2 gap-2">
+            <input id="m-skip-intro" type="number" min="0" placeholder="Intro End (sec) e.g. 90" class="px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
+            <input id="m-skip-outro" type="number" min="0" placeholder="End Credits Start (sec)" class="px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
+          </div>
+
+          <textarea id="m-desc" rows="2" placeholder="Description (auto-filled by TMDB)" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-sm text-white"></textarea>
+          <div class="sm:col-span-2 flex flex-wrap gap-4 px-1">
+            <label class="flex items-center gap-2 text-xs text-gray-300">
+              <input id="m-trending" type="checkbox" class="accent-rose-500" /> Feature in Trending
+            </label>
+            <label class="flex items-center gap-2 text-xs text-amber-300">
+              <input id="m-is-banner" type="checkbox" checked class="accent-amber-500" /> Show in Top Hero Banner
+            </label>
+          </div>
+          <button id="m-submit-btn" type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">Publish Title</button>
+        </form>
+
+        <!-- Published Movies List -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-gray-400 uppercase">Published Library</div>
+          <div id="admin-movie-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ubjxzohceudtlzkzvrur.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_yfDtv7KlXgDk4yjp1pVgvA_WMaaOw0r';
+    const TMDB_API_KEY = 'cc179973dc6c700e992ae0cccbe4dfca';
+    const DEFAULT_OTTS = ['Aha', 'Netflix', 'Prime Video', 'JioHotstar', 'SonyLIV', 'ZEE5'];
+    const DEFAULT_CREDS = { owner: 'Vinay1431@', admin: 'Unknown124' };
+
+    let sbClient = null;
+    try { if (window.supabase) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (_) {}
+
+    const STORAGE_KEYS = {
+      movies: 'tm40_movies_v3',
+      otts: 'tm40_otts_v3',
+      watchlist: 'tm40_watchlist_v3',
+      history: 'tm40_history_v3',
+      downloads: 'tm40_downloads_v3',
+      team: 'tm40_team_v3',
+      syncSb: 'tm40_sync_sb_v3',
+      lastPopup: 'tm40_last_popup_v3'
+    };
+
+    const DEFAULT_MOVIES = [
+      { id: 'm1', title: 'Kalki 2898 AD', type: 'movie', ott: 'Prime Video', year: 2024, rating: '7.6', trending: true, isBanner: true, poster: 'https://placehold.co/300x450/161622/fff?text=Kalki', banner: 'https://placehold.co/1200x500/161622/fff?text=Kalki+2898+AD', stream: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', qualities: {}, episodes: [], skipIntro: 10, skipOutro: 0, desc: 'Sci-Fi epic set in a dystopian future where a bounty hunter becomes tangled in a destiny-shaping mission.' },
+      { id: 'm2', title: 'Salaar: Part 1', type: 'movie', ott: 'JioHotstar', year: 2023, rating: '7.2', trending: true, isBanner: true, poster: 'https://placehold.co/300x450/161622/fff?text=Salaar', banner: 'https://placehold.co/1200x500/1e1b2e/fff?text=Salaar+Part+1', stream: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', qualities: {}, episodes: [], skipIntro: 10, skipOutro: 0, desc: 'High-octane action thriller centered on friendship, power struggles, and the brutal empire of Khansaar.' }
+    ];
+
+    function loadJson(k, fb) { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch (_) { return fb; } }
+    function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+
+    let state = {
+      tab: 'home',
+      selectedOtt: 'All',
+      search: '',
+      otts: loadJson(STORAGE_KEYS.otts, DEFAULT_OTTS),
+      movies: loadJson(STORAGE_KEYS.movies, DEFAULT_MOVIES),
+      watchlist: loadJson(STORAGE_KEYS.watchlist, []),
+      history: loadJson(STORAGE_KEYS.history, {}),
+      downloads: loadJson(STORAGE_KEYS.downloads, []),
+      team: loadJson(STORAGE_KEYS.team, [{ name: 'Vinay', role: 'Owner' }]),
+      session: null,
+      activeMovie: null,
+      bannerIndex: 0,
+      tapCount: 0,
+      tapTimer: null
+    };
+
+    const playerEl = document.getElementById('modal-video');
+    const skipIntroBtn = document.getElementById('skip-intro-btn');
+    const skipCreditsBtn = document.getElementById('skip-credits-btn');
+
+    playerEl.addEventListener('timeupdate', () => {
+      const m = state.activeMovie;
+      if (!m) return;
+      const t = playerEl.currentTime;
+      if (m.skipIntro > 0 && t >= 1 && t < m.skipIntro) skipIntroBtn.classList.remove('hidden');
+      else skipIntroBtn.classList.add('hidden');
+      if (m.skipOutro > 0 && t >= m.skipOutro) skipCreditsBtn.classList.remove('hidden');
+      else skipCreditsBtn.classList.add('hidden');
+    });
+
+    function skipIntro() {
+      if (state.activeMovie?.skipIntro) {
+        playerEl.currentTime = state.activeMovie.skipIntro;
+        skipIntroBtn.classList.add('hidden');
+      }
+    }
+
+    function skipCredits() {
+      const m = state.activeMovie;
+      if (!m) return;
+      skipCreditsBtn.classList.add('hidden');
+      if (m.type === 'series' && m.episodes?.length) {
+        const curIdx = m.episodes.findIndex(ep => playerEl.src.includes(ep.url));
+        if (curIdx >= 0 && curIdx + 1 < m.episodes.length) {
+          playCustomUrl(m.episodes[curIdx + 1].url);
+          showToast(`Playing ${m.episodes[curIdx + 1].name}`);
+          return;
+        }
+      }
+      closeDetailModal();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function handleSecretLogoTap() {
+      state.tapCount += 1;
+      clearTimeout(state.tapTimer);
+      state.tapTimer = setTimeout(() => { state.tapCount = 0; }, 1400);
+      if (state.tapCount >= 5) {
+        state.tapCount = 0;
+        openAdminModal();
+      }
+    }
+
+    function checkUrlTriggers() {
+      if (location.hash === '#tm40-panel') openAdminModal();
+      const params = new URLSearchParams(location.search);
+      const mid = params.get('movie');
+      if (mid) setTimeout(() => openDetail(mid), 200);
+    }
+    window.addEventListener('hashchange', checkUrlTriggers);
+
+    async function fetchFromTMDB() {
+      const query = document.getElementById('m-title').value.trim();
+      const type = document.getElementById('m-type').value;
+      if (!query) return showToast('Enter title first!');
+      const btn = document.getElementById('tmdb-btn');
+      btn.textContent = 'Fetching...';
+      btn.disabled = true;
+      try {
+        const endpoint = type === 'series' ? 'tv' : 'movie';
+        const res = await fetch(`https://api.themoviedb.org/3/search/${endpoint}?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        const item = data.results?.[0];
+        if (!item) showToast('Not found on TMDB');
+        else {
+          document.getElementById('m-title').value = item.title || item.name || query;
+          const date = item.release_date || item.first_air_date || '';
+          if (date) document.getElementById('m-year').value = date.slice(0, 4);
+          if (item.poster_path) document.getElementById('m-poster').value = `https://image.tmdb.org/t/p/w500${item.poster_path}`;
+          if (item.backdrop_path) document.getElementById('m-banner').value = `https://image.tmdb.org/t/p/w1280${item.backdrop_path}`;
+          if (item.overview) document.getElementById('m-desc').value = item.overview;
+          if (item.vote_average) document.getElementById('m-rating').value = item.vote_average.toFixed(1);
+          showToast('TMDB info & banner filled!');
+        }
+      } catch (err) {
+        showToast('TMDB fetch failed');
+      } finally {
+        btn.textContent = '✨ TMDB Auto-Fetch';
+        btn.disabled = false;
+      }
+    }
+
+    function addCustomOtt(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-ott-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (state.otts.some(o => o.toLowerCase() === name.toLowerCase())) return showToast('OTT already exists');
+      state.otts.push(name);
+      saveJson(STORAGE_KEYS.otts, state.otts);
+      input.value = '';
+      renderAdminOtts();
+      populateOttDropdown();
+      render();
+      showToast(`${name} OTT added!`);
+    }
+
+    function removeCustomOtt(name) {
+      state.otts = state.otts.filter(o => o !== name);
+      if (state.selectedOtt === name) state.selectedOtt = 'All';
+      saveJson(STORAGE_KEYS.otts, state.otts);
+      renderAdminOtts();
+      populateOttDropdown();
+      render();
+      showToast(`${name} removed`);
+    }
+
+    function renderAdminOtts() {
+      const el = document.getElementById('admin-ott-list');
+      if (!el) return;
+      el.innerHTML = state.otts.map(o => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-xs font-semibold text-rose-100">
+          ${o}
+          <button type="button" onclick="removeCustomOtt('${o.replace(/'/g, "\\'")}')" class="text-rose-300 hover:text-white ml-0.5">✕</button>
+        </span>`).join('');
+    }
+
+    function populateOttDropdown() {
+      const sel = document.getElementById('m-ott');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = state.otts.map(o => `<option value="${o}">${o}</option>`).join('');
+      if (state.otts.includes(cur)) sel.value = cur;
+    }
+
+    function toggleSeriesFields() {
+      const isSeries = document.getElementById('m-type').value === 'series';
+      document.getElementById('series-ep-wrap').classList.toggle('hidden', !isSeries);
+    }
+
+    function openAdminModal() {
+      const m = document.getElementById('admin-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('sync-supabase').checked = Boolean(loadJson(STORAGE_KEYS.syncSb, false));
+      renderAdminOtts();
+      populateOttDropdown();
+      renderTeam();
+      renderAdminMovies();
+    }
+
+    function closeAdminModal() {
+      const m = document.getElementById('admin-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      if (location.hash === '#tm40-panel') history.replaceState(null, '', location.pathname + location.search);
+    }
+
+    function loginAdmin() {
+      const role = document.getElementById('admin-role').value;
+      const user = document.getElementById('admin-user').value.trim().toLowerCase();
+      const pass = document.getElementById('admin-pass').value;
+      const ok = (role === 'Owner' && (user === 'owner' || user === 'admin') && pass === DEFAULT_CREDS.owner)
+              || (role === 'Admin' && user === 'admin' && pass === DEFAULT_CREDS.admin);
+      if (!ok) return showToast('Wrong credentials');
+      state.session = { role, user };
+      document.getElementById('admin-login-box').classList.add('hidden');
+      document.getElementById('admin-dashboard').classList.remove('hidden');
+      document.getElementById('admin-session-label').textContent = `${role} unlocked`;
+      renderAdminOtts();
+      populateOttDropdown();
+      renderTeam();
+      renderAdminMovies();
+    }
+
+    function logoutAdmin() {
+      state.session = null;
+      document.getElementById('admin-dashboard').classList.add('hidden');
+      document.getElementById('admin-login-box').classList.remove('hidden');
+    }
+
+    function addTeamMember(e) {
+      e.preventDefault();
+      const name = document.getElementById('team-name').value.trim();
+      const role = document.getElementById('team-role').value;
+      if (!name) return;
+      state.team.push({ name, role });
+      saveJson(STORAGE_KEYS.team, state.team);
+      document.getElementById('team-name').value = '';
+      renderTeam();
+      showToast(`${name} added as ${role}`);
+    }
+
+    function removeTeamMember(i) {
+      if (state.session?.role !== 'Owner') return showToast('Only Owner can remove');
+      state.team.splice(i, 1);
+      saveJson(STORAGE_KEYS.team, state.team);
+      renderTeam();
+    }
+
+    function renderTeam() {
+      const el = document.getElementById('team-list');
+      if (!el) return;
+      el.innerHTML = state.team.map((t, i) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold">
+          ${t.name} <span class="text-amber-300">(${t.role})</span>
+          ${state.session?.role === 'Owner' ? `<button onclick="removeTeamMember(${i})" class="text-gray-400 hover:text-white">✕</button>` : ''}
+        </span>`).join('');
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      if (tab === 'otts' && state.selectedOtt === 'All' && state.otts.length) state.selectedOtt = state.otts[0];
+      render();
+    }
+
+    function handleSearch(v) { state.search = v.trim().toLowerCase(); render(); }
+    function selectOtt(ott) { state.selectedOtt = ott; render(); }
+
+    function toggleWatchlist(movieId = null) {
+      const targetId = movieId || state.activeMovie?.id;
+      if (!targetId) return;
+      const idx = state.watchlist.indexOf(targetId);
+      if (idx >= 0) {
+        state.watchlist.splice(idx, 1);
+        showToast('Removed from Watchlist');
+      } else {
+        state.watchlist.unshift(targetId);
+        showToast('Added to Watchlist');
+      }
+      saveJson(STORAGE_KEYS.watchlist, state.watchlist);
+      updateModalWatchlistBtn();
+      render();
+    }
+
+    function updateModalWatchlistBtn() {
+      const btn = document.getElementById('modal-wl-btn');
+      if (!btn || !state.activeMovie) return;
+      const saved = state.watchlist.includes(state.activeMovie.id);
+      btn.textContent = saved ? '✓ In Watchlist' : '+ Watchlist';
+      btn.className = saved
+        ? 'px-4 py-2 rounded-full bg-amber-500 text-black text-xs sm:text-sm font-bold'
+        : 'px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold';
+    }
+
+    function getBannerMovies() {
+      const flagged = state.movies.filter(m => m.isBanner !== false);
+      return (flagged.length ? flagged : state.movies).slice(0, 5);
+    }
+
+    function setBannerSlide(idx) {
+      state.bannerIndex = idx;
+      render();
+    }
+
+    function cardHtml(m) {
+      const hist = state.history[m.id];
+      const inWl = state.watchlist.includes(m.id);
+      return `
+        <div onclick="openDetail('${m.id}')" class="group cursor-pointer">
+          <div class="relative aspect-[2/3] rounded-2xl overflow-hidden bg-[#161622] border border-white/10 group-hover:border-rose-500/60 transition">
+            <img src="${m.poster}" alt="${m.title}" loading="lazy" onerror="this.src='https://placehold.co/300x450/161622/fff?text=TM40'" class="w-full h-full object-cover" />
+            <div class="absolute top-1.5 left-1.5 flex gap-1">
+              <span class="px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-sm text-[9px] font-bold text-white border border-white/10">${m.ott}</span>
+            </div>
+            ${inWl ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-amber-500 text-[9px] font-black text-black">🔖</span>` : (m.type === 'series' ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-amber-500 text-[9px] font-black text-black">SERIES</span>` : '')}
+            ${hist ? `<div class="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div class="h-full bg-rose-500" style="width:${Math.min(100, hist.percent || 15)}%"></div></div>` : ''}
+          </div>
+          <div class="mt-1.5 text-xs font-bold truncate text-gray-100">${m.title}</div>
+          <div class="text-[10px] text-gray-400 flex items-center justify-between">
+            <span>${m.year || ''}</span>
+            ${m.rating ? `<span class="text-amber-300">★ ${m.rating}</span>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      document.getElementById('nav-wl-count').textContent = state.watchlist.length;
+      document.getElementById('nav-hist-count').textContent = Object.keys(state.history).length;
+      document.getElementById('nav-dl-count').textContent = state.downloads.length;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = `nav-btn px-3.5 py-1.5 rounded-full text-sm font-semibold transition ${active ? 'bg-rose-600 text-white' : 'text-gray-300 hover:bg-white/10'}`;
+      });
+      document.querySelectorAll('.mnav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = `mnav-btn flex flex-col items-center py-1 rounded-xl text-[10px] font-bold transition ${active ? 'text-rose-400 bg-rose-500/10' : 'text-gray-400'}`;
+      });
+
+      const main = document.getElementById('app-main');
+      let list = state.movies;
+
+      if (state.search) {
+        list = state.movies.filter(m => `${m.title} ${m.ott} ${m.year}`.toLowerCase().includes(state.search));
+      } else if (state.tab === 'trending') {
+        list = state.movies.filter(m => m.trending);
+      } else if (state.tab === 'otts') {
+        list = state.selectedOtt === 'All' ? state.movies : state.movies.filter(m => m.ott === state.selectedOtt);
+      } else if (state.tab === 'watchlist') {
+        list = state.watchlist.map(id => state.movies.find(m => m.id === id)).filter(Boolean);
+      } else if (state.tab === 'history') {
+        const ids = Object.keys(state.history).sort((a, b) => (state.history[b].ts || 0) - (state.history[a].ts || 0));
+        list = ids.map(id => state.movies.find(m => m.id === id)).filter(Boolean);
+      } else if (state.tab === 'downloads') {
+        list = state.downloads;
+      } else if (state.selectedOtt !== 'All') {
+        list = state.movies.filter(m => m.ott === state.selectedOtt);
+      }
+
+      const showBanner = state.tab === 'home' && !state.search && state.movies.length > 0;
+      const banners = getBannerMovies();
+      const bMovie = banners[state.bannerIndex % banners.length] || banners[0];
+
+      const bannerHtml = showBanner && bMovie ? `
+        <div class="relative rounded-3xl overflow-hidden border border-white/10 bg-[#12121b] aspect-[16/9] sm:aspect-[21/9] shadow-2xl">
+          <img src="${bMovie.banner || bMovie.poster}" alt="${bMovie.title}" onerror="this.src='${bMovie.poster}'" class="w-full h-full object-cover opacity-70" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#09090d] via-[#09090d]/40 to-transparent flex flex-col justify-end p-4 sm:p-8">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-[10px] font-black uppercase text-white">Featured</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-black/60 border border-white/15 text-[10px] font-bold text-white">${bMovie.ott}</span>
+              <span class="text-[11px] font-bold text-amber-300">${bMovie.rating ? `★ ${bMovie.rating}` : ''}</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white leading-tight mb-1.5">${bMovie.title}</h1>
+            <p class="hidden sm:block text-xs sm:text-sm text-gray-300 max-w-xl line-clamp-2 mb-4">${bMovie.desc || ''}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openDetail('${bMovie.id}')" class="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold">▶ Watch Now</button>
+              <button onclick="toggleWatchlist('${bMovie.id}')" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold">${state.watchlist.includes(bMovie.id) ? '✓ In Watchlist' : '+ Watchlist'}</button>
+            </div>
+          </div>
+          ${banners.length > 1 ? `
+            <div class="absolute bottom-3 right-4 flex gap-1.5">
+              ${banners.map((_, i) => `<button onclick="setBannerSlide(${i})" class="h-1.5 rounded-full transition-all ${i === (state.bannerIndex % banners.length) ? 'w-6 bg-rose-500' : 'w-2 bg-white/40'}"></button>`).join('')}
+            </div>` : ''}
+        </div>` : '';
+
+      const showChips = state.tab === 'home' || state.tab === 'otts';
+      const titleMap = { home: 'Latest Releases', trending: '🔥 Trending Now', otts: `${state.selectedOtt} Library`, watchlist: '🔖 My Watchlist', history: '⏱️ Watch History', downloads: '⬇️ Saved Offline' };
+
+      main.innerHTML = `
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 space-y-5">
+          ${bannerHtml}
+          ${showChips ? `
+          <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+            <button onclick="selectOtt('All')" class="flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition ${state.selectedOtt === 'All' ? 'bg-rose-600 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/20'}">All</button>
+            ${state.otts.map(o => `<button onclick="selectOtt('${o.replace(/'/g, "\\'")}')" class="flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition ${state.selectedOtt === o ? 'bg-rose-600 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/20'}">${o}</button>`).join('')}
+          </div>` : ''}
+
+          <div class="flex items-center justify-between">
+            <h2 class="text-base sm:text-lg font-black text-white">${state.search ? `Search: "${state.search}"` : titleMap[state.tab]}</h2>
+            <span class="text-xs text-gray-400 font-semibold">${list.length} titles</span>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4">
+            ${list.map(cardHtml).join('') || `<p class="col-span-full text-center text-gray-400 text-sm py-12">No titles found here.</p>`}
+          </div>
+        </div>`;
+    }
+
+    function openDetail(id) {
+      const m = state.movies.find(x => x.id === id) || state.downloads.find(x => x.id === id);
+      if (!m) return;
+      state.activeMovie = m;
+      playerEl.pause();
+      playerEl.classList.add('hidden');
+      skipIntroBtn.classList.add('hidden');
+      skipCreditsBtn.classList.add('hidden');
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      document.getElementById('modal-poster-bg').src = m.banner || m.poster;
+      document.getElementById('modal-ott-badge').textContent = m.ott;
+      document.getElementById('modal-type-badge').textContent = m.type === 'series' ? 'Web Series' : 'Movie';
+      document.getElementById('modal-year-badge').textContent = m.year || '2026';
+      const rb = document.getElementById('modal-rating-badge');
+      if (m.rating) { rb.textContent = `★ ${m.rating}`; rb.classList.remove('hidden'); } else { rb.classList.add('hidden'); }
+      document.getElementById('modal-title').textContent = m.title;
+      document.getElementById('modal-desc').textContent = m.desc || 'No description added yet.';
+      document.getElementById('modal-meta-row').innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-white/10">Platform: <b class="text-white">${m.ott}</b></span>
+        <span class="px-2 py-0.5 rounded bg-white/10">Year: <b class="text-white">${m.year || '2026'}</b></span>
+        <span class="px-2 py-0.5 rounded bg-white/10">Format: <b class="text-white">${m.type === 'series' ? 'Series' : 'Movie'}</b></span>
+      `;
+      updateModalWatchlistBtn();
+
+      const qWrap = document.getElementById('modal-quality-wrap');
+      const qList = document.getElementById('modal-quality-list');
+      const qs = Object.entries(m.qualities || {}).filter(([, url]) => url);
+      if (qs.length) {
+        qWrap.classList.remove('hidden');
+        qList.innerHTML = qs.map(([q, url]) => `<button onclick="playCustomUrl('${url}')" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-bold text-white border border-white/10">▶ ${q}</button>`).join('');
+      } else qWrap.classList.add('hidden');
+
+      const eWrap = document.getElementById('modal-episodes-wrap');
+      const eList = document.getElementById('modal-episodes-list');
+      if (m.type === 'series' && m.episodes?.length) {
+        eWrap.classList.remove('hidden');
+        eList.innerHTML = m.episodes.map(ep => `<button onclick="playCustomUrl('${ep.url}')" class="p-2.5 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black text-xs font-bold text-left truncate border border-white/10 transition">▶ ${ep.name}</button>`).join('');
+      } else eWrap.classList.add('hidden');
+
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      playerEl.pause();
+      skipIntroBtn.classList.add('hidden');
+      skipCreditsBtn.classList.add('hidden');
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function playCustomUrl(url) {
+      if (!url) return showToast('Stream link not available');
+      playerEl.src = url;
+      playerEl.classList.remove('hidden');
+      document.getElementById('modal-overlay').classList.add('hidden');
+      playerEl.play().catch(() => {});
+      recordHistory(state.activeMovie);
+    }
+
+    function startPlayback() {
+      playCustomUrl(state.activeMovie?.stream || DEFAULT_MOVIES[0].stream);
+    }
+
+    function recordHistory(movie) {
+      if (!movie) return;
+      state.history[movie.id] = { ts: Date.now(), percent: 25 };
+      saveJson(STORAGE_KEYS.history, state.history);
+      render();
+    }
+
+    function saveOfflineItem() {
+      if (!state.activeMovie) return;
+      if (!state.downloads.some(x => x.id === state.activeMovie.id)) {
+        state.downloads.unshift(state.activeMovie);
+        saveJson(STORAGE_KEYS.downloads, state.downloads);
+      }
+      showToast('Saved to Downloads');
+      render();
+    }
+
+    function shareActiveMovie() {
+      if (!state.activeMovie) return;
+      const url = `${location.origin}${location.pathname}?movie=${state.activeMovie.id}`;
+      if (navigator.share) navigator.share({ title: state.activeMovie.title, text: `Watch ${state.activeMovie.title} on TM40`, url }).catch(() => {});
+      else {
+        navigator.clipboard?.writeText(url);
+        showToast('Share link copied!');
+      }
+    }
+
+    async function saveMovieForm(e) {
+      e.preventDefault();
+      if (!state.session) return showToast('Unlock first');
+      const editId = document.getElementById('edit-movie-id').value;
+      const syncSb = document.getElementById('sync-supabase').checked;
+      saveJson(STORAGE_KEYS.syncSb, syncSb);
+
+      const epRaw = document.getElementById('m-episodes').value.trim();
+      const episodes = epRaw ? epRaw.split('\n').map(line => {
+        const [name, url] = line.split('|').map(s => s?.trim());
+        return url ? { name: name || 'Episode', url } : null;
+      }).filter(Boolean) : [];
+
+      const movie = {
+        id: editId || 'm_' + Date.now(),
+        title: document.getElementById('m-title').value.trim(),
+        type: document.getElementById('m-type').value,
+        ott: document.getElementById('m-ott').value,
+        year: Number(document.getElementById('m-year').value) || 2026,
+        rating: document.getElementById('m-rating').value.trim(),
+        poster: document.getElementById('m-poster').value.trim(),
+        banner: document.getElementById('m-banner').value.trim(),
+        stream: document.getElementById('m-stream').value.trim(),
+        qualities: {
+          '480p': document.getElementById('m-q480').value.trim(),
+          '720p': document.getElementById('m-q720').value.trim(),
+          '1080p': document.getElementById('m-q1080').value.trim()
+        },
+        episodes,
+        skipIntro: Number(document.getElementById('m-skip-intro').value) || 0,
+        skipOutro: Number(document.getElementById('m-skip-outro').value) || 0,
+        trending: document.getElementById('m-trending').checked,
+        isBanner: document.getElementById('m-is-banner').checked,
+        desc: document.getElementById('m-desc').value.trim()
+      };
+
+      const idx = state.movies.findIndex(x => x.id === movie.id);
+      if (idx >= 0) state.movies[idx] = movie; else state.movies.unshift(movie);
+      state.bannerIndex = 0;
+      saveJson(STORAGE_KEYS.movies, state.movies);
+
+      if (syncSb && sbClient) {
+        try {
+          await sbClient.from('movies').upsert({
+            title: movie.title, type: movie.type, ott_platform: movie.ott,
+            year: movie.year, poster_url: movie.poster, stream_url: movie.stream, description: movie.desc
+          });
+        } catch (_) {}
+      }
+
+      document.getElementById('edit-movie-id').value = '';
+      document.getElementById('m-submit-btn').textContent = 'Publish Title';
+      e.target.reset();
+      document.getElementById('m-is-banner').checked = true;
+      toggleSeriesFields();
+      renderAdminMovies(); render();
+      showToast('Published & Banner Updated!');
+    }
+
+    function editMovie(id) {
+      const m = state.movies.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('edit-movie-id').value = m.id;
+      document.getElementById('m-title').value = m.title;
+      document.getElementById('m-type').value = m.type || 'movie';
+      toggleSeriesFields();
+      populateOttDropdown();
+      document.getElementById('m-ott').value = m.ott;
+      document.getElementById('m-year').value = m.year || 2026;
+      document.getElementById('m-rating').value = m.rating || '';
+      document.getElementById('m-poster').value = m.poster || '';
+      document.getElementById('m-banner').value = m.banner || '';
+      document.getElementById('m-stream').value = m.stream || '';
+      document.getElementById('m-q480').value = m.qualities?.['480p'] || '';
+      document.getElementById('m-q720').value = m.qualities?.['720p'] || '';
+      document.getElementById('m-q1080').value = m.qualities?.['1080p'] || '';
+      document.getElementById('m-episodes').value = (m.episodes || []).map(ep => `${ep.name} | ${ep.url}`).join('\n');
+      document.getElementById('m-skip-intro').value = m.skipIntro || '';
+      document.getElementById('m-skip-outro').value = m.skipOutro || '';
+      document.getElementById('m-trending').checked = !!m.trending;
+      document.getElementById('m-is-banner').checked = m.isBanner !== false;
+      document.getElementById('m-desc').value = m.desc || '';
+      document.getElementById('m-submit-btn').textContent = 'Save Changes';
+    }
+
+    function deleteMovie(id) {
+      state.movies = state.movies.filter(x => x.id !== id);
+      saveJson(STORAGE_KEYS.movies, state.movies);
+      renderAdminMovies(); render();
+      showToast('Deleted');
+    }
+
+    function renderAdminMovies() {
+      const el = document.getElementById('admin-movie-list');
+      if (!el) return;
+      el.innerHTML = state.movies.map(m => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs">
+          <span class="truncate pr-2">${m.title} <span class="text-gray-400">(${m.ott})</span></span>
+          <div class="flex gap-1.5 flex-shrink-0">
+            <button onclick="editMovie('${m.id}')" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25">Edit</button>
+            <button onclick="deleteMovie('${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500">Del</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function checkDailyUpdatesPopup() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (loadJson(STORAGE_KEYS.lastPopup, '') === today || !state.movies.length) return;
+      const latest = state.movies.slice(0, 3);
+      document.getElementById('updates-list').innerHTML = latest.map(m => `
+        <div onclick="closeUpdatesModal(); openDetail('${m.id}')" class="flex items-center gap-3 p-2 rounded-xl bg-white/5 hover:bg-white/10 cursor-pointer">
+          <img src="${m.poster}" class="w-10 h-14 rounded-lg object-cover" onerror="this.src='https://placehold.co/100x140/161622/fff?text=TM40'" />
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white truncate">${m.title}</div>
+            <div class="text-[10px] text-rose-300">${m.ott} • ${m.year || ''}</div>
+          </div>
+        </div>`).join('');
+      const modal = document.getElementById('updates-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      saveJson(STORAGE_KEYS.lastPopup, today);
+    }
+
+    function closeUpdatesModal() {
+      const modal = document.getElementById('updates-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    // Auto-rotate hero banner every 6 seconds
+    setInterval(() => {
+      if (state.tab === 'home' && !state.search && !state.activeMovie && !document.getElementById('admin-modal').classList.contains('flex')) {
+        const len = getBannerMovies().length;
+        if (len > 1) {
+          state.bannerIndex = (state.bannerIndex + 1) % len;
+          render();
+        }
+      }
+    }, 6000);
+
+    render();
+    checkUrlTriggers();
+    setTimeout(checkDailyUpdatesPopup, 900);
+  </script>
+</body>
+</html>
